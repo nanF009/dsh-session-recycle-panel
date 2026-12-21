@@ -1,0 +1,56 @@
+{
+  "name": "dsh-session-recycle-panel",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "A recycle-bin UI for DeepSeek Harness sessions: delete with confirmation and undo, restore from the sidebar Trash panel, or permanently delete.",
+  "license": "MIT",
+  "author": "nanF009",
+  "homepage": "https://github.com/nanF009/dsh-session-recycle-panel#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nanF009/dsh-session-recycle-panel.git"
+  },
+  "bugs": {
+    "url": "https://github.com/nanF009/dsh-session-recycle-panel/issues"
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.4"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "session",
+    "recycle-bin",
+    "trash"
+  ],
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale",
+    "icon.svg",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "screenshots.json",
+    "screenshots"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-ui-workspace"]
+    }
+  }
+}
