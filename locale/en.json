@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session recycle panel",
+    "description": "Adds a \"Delete session…\" entry to the sidebar session menu: after confirmation, a session that is not open or running moves to a local trash and can be undone. The Trash entry at the bottom of the sidebar restores entries or permanently deletes them after a second confirmation. /session-trash commands are also available."
+  }
+}
