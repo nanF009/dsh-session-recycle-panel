@@ -157,7 +157,91 @@ try {
   await assert.rejects(core.trash('session-live'), /已打开或正在运行/)
   state.sessions.delete('session-live')
 
-  console.log('ALL PHASE 2 CORE TESTS PASSED')
+  // 7. Workspace candidates expose titles and the same cold-session gate as trash().
+  const id2 = 'session-test-0002'
+  const id3 = 'session-test-0003'
+  const session2Dir = path.join(projectDir, id2)
+  const session3Dir = path.join(projectDir, id3)
+  const log2 = path.join(session2Dir, 'session.v4.jsonl.zstd')
+  const log3 = path.join(session3Dir, 'session.v4.jsonl.zstd')
+  await mkdir(session2Dir, { recursive: true })
+  await mkdir(session3Dir, { recursive: true })
+  await writeFile(log2, 'fake-log-2')
+  await writeFile(log3, 'fake-log-3')
+  state.present.add(id2)
+  state.present.add(id3)
+  state.workspaceSessionIds = [id, id2, id3]
+  sessionPersistence.stat = async (sessionId) => {
+    if (!state.present.has(sessionId)) return undefined
+    const paths = new Map([[id, logFile], [id2, log2], [id3, log3]])
+    const logPath = paths.get(sessionId)
+    if (logPath === undefined) return undefined
+    return {
+      header: { id: sessionId, cwd: 'X:\\DshSpace' },
+      location: { kind: 'jsonl', path: logPath },
+    }
+  }
+  const candidates = await core.workspaceCandidates('w1')
+  assert.deepEqual(candidates.sessions.map((session) => session.sessionId), [id, id2, id3])
+  assert.equal(candidates.sessions[0].eligible, true)
+  assert.equal(candidates.sessions[0].title, '测试会话')
+  assert.equal(candidates.sessions[0].archived, true)
+  await assert.rejects(core.workspaceCandidates('missing'), /找不到这个工作区/)
+  state.agents.set(id2, {})
+  const gated = await core.workspaceCandidates('w1')
+  assert.equal(gated.sessions.find((session) => session.sessionId === id2).eligible, false)
+  assert.equal(gated.sessions.find((session) => session.sessionId === id2).reason, 'session-trash/session-live')
+
+  // 8. Batch trash returns per-item outcomes and keeps going after a live-session refusal.
+  const firstBatch = await core.trashMany([id, id2, id3, id])
+  assert.equal(firstBatch.length, 3)
+  assert.deepEqual(firstBatch.map((item) => item.ok), [true, false, true])
+  assert.equal(firstBatch[1].error.code, 'session-trash/session-live')
+  assert.match(firstBatch[0].entryId, /^session-test-0001\//)
+  state.present.delete(id)
+  state.present.delete(id3)
+  assert.deepEqual(state.workspaceSessionIds, [id2])
+  state.agents.delete(id2)
+
+  // 9. Batch restore puts both sessions back in their original workspace positions.
+  const entryById = new Map(firstBatch.filter((item) => item.ok).map((item) => [item.sessionId, item.entryId]))
+  const restoredBatch = await core.restoreMany([
+    { sessionId: id, entryId: entryById.get(id) },
+    { sessionId: id3, entryId: entryById.get(id3) },
+  ])
+  assert.deepEqual(restoredBatch.map((item) => item.ok), [true, true])
+  state.present.add(id)
+  state.present.add(id3)
+  assert.deepEqual(state.workspaceSessionIds, [id, id2, id3])
+  assert.equal((await core.listEntries()).length, 0)
+
+  // 10. When two adjacent sessions are both deleted, the anchor is restored first.
+  const secondBatch = await core.trashMany([id, id2])
+  assert.deepEqual(secondBatch.map((item) => item.ok), [true, true])
+  state.present.delete(id)
+  state.present.delete(id2)
+  assert.deepEqual(state.workspaceSessionIds, [id3])
+  const restoredSecond = await core.restoreMany([
+    { sessionId: id, entryId: secondBatch[0].entryId },
+    { sessionId: id2, entryId: secondBatch[1].entryId },
+  ])
+  assert.deepEqual(restoredSecond.map((item) => item.ok), [true, true])
+  state.present.add(id)
+  state.present.add(id2)
+  assert.deepEqual(state.workspaceSessionIds, [id, id2, id3])
+
+  // 11. Batch purge removes the selected entries and reports a missing entry without aborting the batch.
+  const thirdBatch = await core.trashMany([id2, id3])
+  assert.deepEqual(thirdBatch.map((item) => item.ok), [true, true])
+  state.present.delete(id2)
+  state.present.delete(id3)
+  const purgeInputs = thirdBatch.map((item) => ({ sessionId: item.sessionId, entryId: item.entryId }))
+  const purgeResults = await core.purgeMany([...purgeInputs, { sessionId: id2, entryId: 'session-test-0002/missing' }])
+  assert.deepEqual(purgeResults.map((item) => item.ok), [true, true, false])
+  assert.match(purgeResults[2].error.message, /回收站里没有|找不到/)
+  assert.equal((await core.listEntries()).length, 0)
+
+  console.log('ALL PHASE 2 + BATCH CORE TESTS PASSED')
 } finally {
   await rm(root, { recursive: true, force: true })
 }
