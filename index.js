@@ -2,20 +2,20 @@
  * Session trash — Host half.
  *
  * Operations:
- *   - trash(): move a COLD session's on-disk directory into a local trash.
+ *   - trash() / trashMany(): move COLD sessions' on-disk directories into a local trash.
  *   - listEntries(): read the trash.
- *   - restore(): move the newest trash entry for a session back and reattach it.
+ *   - restore() / restoreMany(): move trash entries back and reattach them, keeping workspace order.
+ *   - purge() / purgeMany(): permanently remove entries and, when safe, their projection cache.
+ *   - workspaceCandidates(): list one workspace's sessions with the same cold-session gate.
  *
- * A human slash command exposes those operations for testing:
+ * A human slash command exposes the single-session operations for testing:
  *   /session-trash <sessionId>
  *   /session-trash list
  *   /session-trash restore <sessionId>
  *
- * The Connection RPC channel `/session-trash` exposes delete / restore / list
- * to this plugin's Client half (owner only).
- *
- * Deliberately not here yet: deleting a live session, clearing derived caches
- * (projection cache / search index), and purging trash.
+ * The Connection RPC channel `/session-trash` exposes list / delete / restore / purge
+ * plus workspace-candidates / delete-many / restore-many / purge-many to this
+ * plugin's Client half (owner only).
  */
 import { mkdir, readFile, readdir, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import os from 'node:os'
@@ -336,7 +336,7 @@ export function createTrashCore(ctx, options = {}) {
       }
       await notifyAdded(sessionId, warnings)
 
-      return { meta: entry.meta, warnings }
+      return { meta: entry.meta, warnings, entryId: entry.entryId }
     })
   }
 
@@ -385,6 +385,106 @@ export function createTrashCore(ctx, options = {}) {
       }
       return { meta: entry.meta, entryId: entry.entryId, warnings, cacheCleared }
     })
+  }
+
+  /** Sessions in one workspace, with the same cold-session gate that trash() applies. */
+  async function workspaceCandidates(workspaceId) {
+    if (typeof workspaceId !== 'string' || workspaceId === '') {
+      throw new TrashError('请求里缺少 workspaceId。', 'session-trash/bad-request')
+    }
+    const workspace = ctx.workspaceRegistry.list().find((candidate) => candidate.id === workspaceId)
+    if (workspace === undefined) throw new TrashError('找不到这个工作区。', 'session-trash/workspace-not-found')
+    const archived = new Set(ctx.workspaceRegistry.archivedSessionIds ?? [])
+    const sessions = []
+    for (const sessionId of workspace.sessionIds) {
+      const title = await readTitle(sessionId)
+      const live = ctx.agents.get(sessionId) !== undefined || ctx.sessions.get(sessionId) !== undefined
+      sessions.push({
+        sessionId,
+        title: typeof title === 'string' && title.trim() !== '' ? title : null,
+        archived: archived.has(sessionId),
+        eligible: !live,
+        ...(live ? { reason: 'session-trash/session-live' } : {}),
+      })
+    }
+    return { workspaceId, title: typeof workspace.title === 'string' ? workspace.title : '', sessions }
+  }
+
+  function batchError(error) {
+    return {
+      code: error instanceof TrashError ? error.code : 'session-trash/failed',
+      message: messageOf(error),
+    }
+  }
+
+  /** Move several cold sessions, returning one result per session. */
+  async function trashMany(sessionIds, { signal } = {}) {
+    const results = []
+    const seen = new Set()
+    for (const sessionId of Array.isArray(sessionIds) ? sessionIds : []) {
+      if (seen.has(sessionId)) continue
+      seen.add(sessionId)
+      try {
+        assertSessionId(sessionId)
+        const result = await trash(sessionId, { signal })
+        results.push({
+          sessionId,
+          ok: true,
+          entryId: path.relative(trashRoot, result.entryDir).split(path.sep).join('/'),
+          warnings: result.warnings,
+        })
+      } catch (error) {
+        results.push({ sessionId, ok: false, error: batchError(error) })
+      }
+    }
+    return results
+  }
+
+  /** Restore several trash entries. Anchors are restored before the sessions that name them. */
+  async function restoreMany(entries, { signal } = {}) {
+    const pending = Array.isArray(entries) ? [...entries] : []
+    const snapshot = await listEntries()
+    const metaFor = (item) => {
+      if (item.entryId !== undefined) return snapshot.find((entry) => entry.entryId === item.entryId)?.meta
+      return snapshot.find((entry) => entry.meta.sessionId === item.sessionId)?.meta
+    }
+    const anchorIds = new Map(pending.map((item) => [item, (metaFor(item)?.workspaceOrder ?? [])
+      .map((record) => record.beforeSessionId)
+      .filter((value) => typeof value === 'string')]))
+    const results = []
+    while (pending.length > 0) {
+      const pendingIds = new Set(pending.map((item) => item.sessionId))
+      let index = pending.findIndex((item) => anchorIds.get(item).every((anchor) => !pendingIds.has(anchor)))
+      if (index === -1) index = 0
+      const [item] = pending.splice(index, 1)
+      try {
+        const result = await restore(item.sessionId, { signal, entryId: item.entryId })
+        results.push({ sessionId: item.sessionId, entryId: result.entryId, ok: true, warnings: result.warnings })
+      } catch (error) {
+        results.push({ sessionId: item.sessionId, entryId: item.entryId, ok: false, error: batchError(error) })
+      }
+    }
+    return results
+  }
+
+  /** Permanently remove several trash entries, returning one result per entry. */
+  async function purgeMany(entries, { signal } = {}) {
+    const results = []
+    for (const item of Array.isArray(entries) ? entries : []) {
+      try {
+        const result = await purge(item.sessionId, { signal, entryId: item.entryId })
+        results.push({
+          sessionId: item.sessionId,
+          entryId: result.entryId,
+          ok: true,
+          warnings: result.warnings,
+          cacheCleared: result.cacheCleared,
+        })
+      } catch (error) {
+        results.push({ sessionId: item.sessionId, entryId: item.entryId, ok: false, error: batchError(error) })
+      }
+    }
+    return results
   }
 
   function describeEntry(entry) {
@@ -447,7 +547,7 @@ export function createTrashCore(ctx, options = {}) {
     }
   }
 
-  return { trashRoot, trash, restore, listEntries, handleCommand, purge }
+  return { trashRoot, trash, restore, listEntries, handleCommand, purge, workspaceCandidates, trashMany, restoreMany, purgeMany }
 }
 
 /** Register the slash command and the Client-facing Connection RPC channel. */
@@ -483,6 +583,33 @@ export function apply(ctx, config = {}) {
             })),
           },
         }
+      }
+      if (endpoint === 'workspace-candidates') {
+        const workspaceId = payload !== null && typeof payload === 'object' ? payload.workspaceId : undefined
+        if (typeof workspaceId !== 'string' || workspaceId === '') {
+          return fail('session-trash/bad-request', '请求里缺少 workspaceId。')
+        }
+        return { ok: true, value: await core.workspaceCandidates(workspaceId) }
+      }
+      if (endpoint === 'delete-many') {
+        const sessionIds = payload !== null && typeof payload === 'object' ? payload.sessionIds : undefined
+        if (!Array.isArray(sessionIds) || sessionIds.length === 0 || sessionIds.length > 200
+          || sessionIds.some((sessionId) => typeof sessionId !== 'string')) {
+          return fail('session-trash/bad-request', 'sessionIds 必须是 1 到 200 个字符串组成的数组。')
+        }
+        return { ok: true, value: { results: await core.trashMany(sessionIds, { signal }) } }
+      }
+      if (endpoint === 'restore-many' || endpoint === 'purge-many') {
+        const entries = payload !== null && typeof payload === 'object' ? payload.entries : undefined
+        const valid = Array.isArray(entries) && entries.length > 0 && entries.length <= 200
+          && entries.every((entry) => entry !== null && typeof entry === 'object'
+            && typeof entry.sessionId === 'string'
+            && (entry.entryId === undefined || typeof entry.entryId === 'string'))
+        if (!valid) return fail('session-trash/bad-request', 'entries 必须是 1 到 200 个带 sessionId 的对象组成的数组。')
+        const results = endpoint === 'restore-many'
+          ? await core.restoreMany(entries, { signal })
+          : await core.purgeMany(entries, { signal })
+        return { ok: true, value: { results } }
       }
       if (endpoint !== 'delete' && endpoint !== 'restore' && endpoint !== 'purge') {
         return fail('session-trash/unknown-endpoint', `未知操作：${endpoint}`)

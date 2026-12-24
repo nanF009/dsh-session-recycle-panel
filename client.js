@@ -61,6 +61,42 @@ window.__ModuleLoader__.load({
       'bin.cancel': '取消',
       'toast.purged': '已彻底删除会话。',
       'bin.listLabel': '回收站里的会话',
+      'bin.selectAll': '全选',
+      'bin.selectAllAria': '全选回收站里的会话',
+      'bin.selectAria': '选择会话「{title}」',
+      'bin.selectedCount': '已选 {count} 个',
+      'bin.bulkRestore': '恢复所选（{count}）',
+      'bin.bulkPurge': '彻底删除所选（{count}）',
+      'bin.bulkRestoreWorking': '正在恢复所选会话…',
+      'bin.bulkPurgeWorking': '正在彻底删除所选会话…',
+      'bin.bulkRestoreDone': '已恢复 {count} 个会话。',
+      'bin.bulkPurgeDone': '已彻底删除 {count} 个会话。',
+      'bin.bulkRestoreFailed': '恢复所选会话失败，请重试。',
+      'bin.bulkPurgeFailed': '彻底删除所选会话失败，请重试。',
+      'bin.bulkPartial': '成功 {ok} 个，失败 {failed} 个。',
+      'bin.bulkPurgeConfirm': '彻底删除选中的 {count} 个会话？',
+      'bin.bulkPurgeConfirmAction': '确认彻底删除（{count}）',
+      'batch.menu': '批量删除会话…',
+      'batch.title': '批量删除会话',
+      'batch.description': '工作区「{workspace}」里的会话。勾选后一起移入回收站。',
+      'batch.hint': '已打开或正在运行的会话不能选择。',
+      'batch.loading': '正在读取会话…',
+      'batch.loadFailed': '读取会话列表失败，请重试。',
+      'batch.retry': '重试',
+      'batch.empty': '这个工作区没有会话。',
+      'batch.noneEligible': '这个工作区里没有可删除的会话：已打开或正在运行的会话不能移入回收站。',
+      'batch.selectAll': '全选可删除的会话',
+      'batch.selectAria': '选择会话「{title}」',
+      'batch.live': '已打开或正在运行，不能移入回收站',
+      'batch.archived': '已归档',
+      'batch.selected': '已选 {count} 个',
+      'batch.confirm': '移入回收站（{count}）',
+      'batch.cancel': '取消',
+      'batch.working': '正在把 {count} 个会话移入回收站…',
+      'batch.failed': '批量移入回收站失败，请重试。',
+      'batch.partial': '已移入回收站 {ok} 个，{failed} 个未移动。',
+      'batch.toast': '已把 {count} 个会话移入回收站。',
+      'batch.undoDone': '已恢复 {count} 个会话。',
     };
     const en = {
       'menu.delete': 'Delete session…',
@@ -109,6 +145,42 @@ window.__ModuleLoader__.load({
       'bin.cancel': 'Cancel',
       'toast.purged': 'Session permanently deleted.',
       'bin.listLabel': 'Deleted sessions',
+      'bin.selectAll': 'Select all',
+      'bin.selectAllAria': 'Select all sessions in the trash',
+      'bin.selectAria': 'Select session “{title}”',
+      'bin.selectedCount': '{count} selected',
+      'bin.bulkRestore': 'Restore selected ({count})',
+      'bin.bulkPurge': 'Delete selected forever ({count})',
+      'bin.bulkRestoreWorking': 'Restoring the selected sessions…',
+      'bin.bulkPurgeWorking': 'Deleting the selected sessions forever…',
+      'bin.bulkRestoreDone': 'Restored {count} sessions.',
+      'bin.bulkPurgeDone': 'Permanently deleted {count} sessions.',
+      'bin.bulkRestoreFailed': 'Could not restore the selected sessions. Please try again.',
+      'bin.bulkPurgeFailed': 'Could not delete the selected sessions permanently. Please try again.',
+      'bin.bulkPartial': 'Succeeded for {ok}; failed for {failed}.',
+      'bin.bulkPurgeConfirm': 'Permanently delete the {count} selected sessions?',
+      'bin.bulkPurgeConfirmAction': 'Delete forever ({count})',
+      'batch.menu': 'Bulk delete sessions…',
+      'batch.title': 'Bulk delete sessions',
+      'batch.description': 'Sessions in workspace “{workspace}”. Select the ones to move to the trash together.',
+      'batch.hint': 'Sessions that are open or running cannot be selected.',
+      'batch.loading': 'Reading sessions…',
+      'batch.loadFailed': 'Could not read the sessions. Please try again.',
+      'batch.retry': 'Try again',
+      'batch.empty': 'This workspace has no sessions.',
+      'batch.noneEligible': 'No sessions here can be deleted: open or running sessions cannot be moved to the trash.',
+      'batch.selectAll': 'Select all deletable sessions',
+      'batch.selectAria': 'Select session “{title}”',
+      'batch.live': 'Open or running — cannot move to the trash',
+      'batch.archived': 'Archived',
+      'batch.selected': '{count} selected',
+      'batch.confirm': 'Move to trash ({count})',
+      'batch.cancel': 'Cancel',
+      'batch.working': 'Moving {count} sessions to the trash…',
+      'batch.failed': 'Could not move the sessions to the trash. Please try again.',
+      'batch.partial': 'Moved {ok} to the trash; {failed} were not moved.',
+      'batch.toast': 'Moved {count} sessions to the trash.',
+      'batch.undoDone': 'Restored {count} sessions.',
     };
 
     const css = [
@@ -173,6 +245,24 @@ window.__ModuleLoader__.load({
       '.dsh-session-trash-bin-warning { margin-top: 2px; font-size: 12px; line-height: 18px; color: var(--dsw-alias-state-error-primary); }',
       '.dsh-session-trash-button-small { height: 28px; padding: 0 10px; font-size: 12px; line-height: 18px; border-radius: var(--dsw-radius-sm); }',
       '.dsh-session-trash-error-inline { padding: 0; margin: 0; }',
+      /* Multi-select controls for the trash and workspace batch dialogs. */
+      '.dsh-session-trash-checkbox { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--dsw-alias-brand-primary, var(--dsw-alias-label-primary)); cursor: pointer; }',
+      '.dsh-session-trash-checkbox:disabled { cursor: not-allowed; opacity: 0.4; }',
+      '.dsh-session-trash-bin-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 24px 8px; }',
+      '.dsh-session-trash-bin-selectall { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary); cursor: pointer; }',
+      '.dsh-session-trash-bin-selectall.disabled { cursor: not-allowed; opacity: 0.55; }',
+      '.dsh-session-trash-bin-selected { flex: none; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }',
+      '.dsh-session-trash-bin-bulk { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 24px; }',
+      '.dsh-session-trash-bin-bulkconfirm { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 24px; }',
+      '.dsh-session-trash-bin-bulkwarning { flex-basis: 100%; margin: 0; text-align: right; font-size: 12px; line-height: 18px; color: var(--dsw-alias-state-error-primary); }',
+      '.dsh-session-trash-dialog-batch { width: min(520px, 100%); }',
+      '.dsh-session-trash-batch-body { min-height: 0; max-height: min(45vh, 360px); padding: 0 24px; overflow: auto; }',
+      '.dsh-session-trash-batch-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 24px 8px; }',
+      '.dsh-session-trash-batch-row { padding: 8px 0; }',
+      '.dsh-session-trash-batch-label { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }',
+      '.dsh-session-trash-batch-label.disabled { cursor: not-allowed; opacity: 0.55; }',
+      '.dsh-session-trash-batch-label .dsh-session-trash-checkbox { margin-top: 3px; }',
+      '.dsh-session-trash-batch-note { margin: 0; padding: 0 24px; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }',
     ].join('\n');
 
     function TrashGlyph() {
@@ -225,6 +315,7 @@ window.__ModuleLoader__.load({
         const t = ctx.locale.bind(NS);
         const requestStore = createStore(null);
         const binStore = createStore({ open: false, returnFocus: null, tick: 0 });
+        const batchStore = createStore(null);
         const bumpBin = () => binStore.set({ ...binStore.get(), tick: binStore.get().tick + 1 });
 
         function DeleteSessionItem({ sessionId, displayTitle, useMenuOpenState }) {
@@ -462,14 +553,19 @@ window.__ModuleLoader__.load({
           const [restoreError, setRestoreError] = React.useState(null);
           const [pendingPurge, setPendingPurge] = React.useState(null);
           const [purgingId, setPurgingId] = React.useState(null);
+          const [selectedKeys, setSelectedKeys] = React.useState([]);
+          const [bulkBusy, setBulkBusy] = React.useState(null);
+          const [bulkConfirm, setBulkConfirm] = React.useState(false);
           const dialogRef = React.useRef(null);
           const restoringRef = React.useRef(null);
           restoringRef.current = restoringId;
           const purgingRef = React.useRef(null);
           purgingRef.current = purgingId;
+          const bulkBusyRef = React.useRef(null);
+          bulkBusyRef.current = bulkBusy;
 
           const close = () => {
-            if (restoringRef.current !== null || purgingRef.current !== null) return;
+            if (restoringRef.current !== null || purgingRef.current !== null || bulkBusyRef.current !== null) return;
             binStore.set({ ...binStore.get(), open: false, returnFocus: null });
           };
 
@@ -477,6 +573,9 @@ window.__ModuleLoader__.load({
             setLoading(true);
             setLoadError(null);
             setPendingPurge(null);
+            setSelectedKeys([]);
+            setBulkConfirm(false);
+            setRestoreError(null);
             try {
               const result = await ctx.connection.rpc.call('/session-trash', 'list', {});
               if (result.ok !== true) {
@@ -505,7 +604,7 @@ window.__ModuleLoader__.load({
               if (event.key === 'Escape') {
                 event.preventDefault();
                 event.stopPropagation();
-                if (restoringRef.current === null && purgingRef.current === null) binStore.set({ ...binStore.get(), open: false, returnFocus: null });
+                if (restoringRef.current === null && purgingRef.current === null && bulkBusyRef.current === null) binStore.set({ ...binStore.get(), open: false, returnFocus: null });
                 return;
               }
               if (event.key !== 'Tab') return;
@@ -533,16 +632,22 @@ window.__ModuleLoader__.load({
 
           const errorRef = React.useRef(null);
           React.useEffect(() => {
-            if (restoreError !== null && restoringId === null && purgingId === null) errorRef.current?.focus();
-          }, [restoreError, restoringId, purgingId]);
+            if (restoreError !== null && restoringId === null && purgingId === null && bulkBusy === null) errorRef.current?.focus();
+          }, [restoreError, restoringId, purgingId, bulkBusy]);
 
           const purgeConfirmRef = React.useRef(null);
           React.useEffect(() => {
-            if (pendingPurge !== null && purgingId === null && restoreError === null) purgeConfirmRef.current?.focus();
-          }, [pendingPurge, purgingId, restoreError]);
+            if (pendingPurge !== null && purgingId === null && bulkBusy === null && restoreError === null) purgeConfirmRef.current?.focus();
+          }, [pendingPurge, purgingId, bulkBusy, restoreError]);
+
+          const bulkConfirmRef = React.useRef(null);
+          const bulkPurgeButtonRef = React.useRef(null);
+          React.useEffect(() => {
+            if (bulkConfirm && bulkBusy === null && restoreError === null) bulkConfirmRef.current?.focus();
+          }, [bulkConfirm, bulkBusy, restoreError]);
 
           const restoreEntry = async (entry) => {
-            if (restoringRef.current !== null || purgingRef.current !== null) return;
+            if (restoringRef.current !== null || purgingRef.current !== null || bulkBusyRef.current !== null) return;
             const sessionId = entry.sessionId;
             const entryId = entry.entryId;
             const restoreKey = entryId ?? sessionId;
@@ -556,6 +661,8 @@ window.__ModuleLoader__.load({
                 return;
               }
               setEntries((current) => (current ?? []).filter((item) => (item.entryId ?? item.sessionId) !== restoreKey));
+              setSelectedKeys((current) => current.filter((key) => key !== restoreKey));
+              setBulkConfirm(false);
               const warnings = Array.isArray(result.value?.warnings) ? result.value.warnings : [];
               if (warnings.length > 0) setRestoreError(warnings.join(' '));
               bumpBin();
@@ -571,7 +678,7 @@ window.__ModuleLoader__.load({
           };
 
           const purgeEntry = async (entry) => {
-            if (restoringRef.current !== null || purgingRef.current !== null) return;
+            if (restoringRef.current !== null || purgingRef.current !== null || bulkBusyRef.current !== null) return;
             const sessionId = entry.sessionId;
             const entryId = entry.entryId;
             const purgeKey = entryId ?? sessionId;
@@ -585,6 +692,7 @@ window.__ModuleLoader__.load({
                 return;
               }
               setEntries((current) => (current ?? []).filter((item) => (item.entryId ?? item.sessionId) !== purgeKey));
+              setSelectedKeys((current) => current.filter((key) => key !== purgeKey));
               setPendingPurge(null);
               const warnings = Array.isArray(result.value?.warnings) ? result.value.warnings : [];
               if (warnings.length > 0) setRestoreError(warnings.join(' '));
@@ -609,7 +717,109 @@ window.__ModuleLoader__.load({
             ? null
             : list.find((item) => (item.entryId ?? item.sessionId) === purgingId) ?? null;
           const purgingTitle = purgingEntry === null ? '' : entryTitle(purgingEntry, t);
-          const busyAction = restoringId !== null || purgingId !== null;
+          const selectedSet = new Set(selectedKeys);
+          const selectedEntries = list.filter((entry) => selectedSet.has(entry.entryId ?? entry.sessionId));
+          const selectedCount = selectedEntries.length;
+          const allSelected = list.length > 0 && list.every((entry) => selectedSet.has(entry.entryId ?? entry.sessionId));
+          const busyAction = restoringId !== null || purgingId !== null || bulkBusy !== null;
+          const rowBlocked = busyAction || pendingPurge !== null || bulkConfirm || loading;
+          const selectAllRef = React.useRef(null);
+          React.useEffect(() => {
+            if (selectAllRef.current !== null) selectAllRef.current.indeterminate = selectedCount > 0 && !allSelected;
+          }, [selectedCount, allSelected]);
+
+          const bulkRestore = async () => {
+            if (bulkBusyRef.current !== null || restoringRef.current !== null || purgingRef.current !== null || selectedCount === 0) return;
+            const chosen = selectedEntries;
+            bulkBusyRef.current = 'restore';
+            setBulkBusy('restore');
+            setBulkConfirm(false);
+            setRestoreError(null);
+            try {
+              const result = await ctx.connection.rpc.call('/session-trash', 'restore-many', {
+                entries: chosen.map((entry) => entry.entryId === undefined
+                  ? { sessionId: entry.sessionId }
+                  : { sessionId: entry.sessionId, entryId: entry.entryId }),
+              });
+              if (result.ok !== true) {
+                setRestoreError(result.error?.message ?? t('bin.bulkRestoreFailed'));
+                return;
+              }
+              const results = Array.isArray(result.value?.results) ? result.value.results : [];
+              const succeeded = results.filter((item) => item?.ok === true);
+              const failed = results.filter((item) => item?.ok !== true);
+              const succeededKeys = new Set(succeeded.map((item) => item.entryId ?? item.sessionId));
+              if (succeeded.length > 0) {
+                setEntries((current) => (current ?? []).filter((entry) => !succeededKeys.has(entry.entryId ?? entry.sessionId)));
+                setSelectedKeys(failed.map((item) => item.entryId ?? item.sessionId));
+                bumpBin();
+              }
+              const warnings = succeeded.flatMap((item) => Array.isArray(item.warnings) ? item.warnings : []);
+              if (failed.length > 0) {
+                const detail = failed.map((item) => item?.error?.message).filter((value) => typeof value === 'string' && value !== '').slice(0, 3).join(' ');
+                setRestoreError(`${t('bin.bulkPartial', { ok: succeeded.length, failed: failed.length })}${detail === '' ? '' : ' ' + detail}`);
+              } else if (succeeded.length > 0) {
+                if (warnings.length > 0) setRestoreError(warnings.join(' '));
+                ctx.contextMenus.notify(t('bin.bulkRestoreDone', { count: succeeded.length }), true);
+                dialogRef.current?.focus();
+              } else {
+                setRestoreError(t('bin.bulkRestoreFailed'));
+              }
+            } catch (failure) {
+              console.warn('[session-trash] bulk restore failed:', failure);
+              setRestoreError(t('bin.bulkRestoreFailed'));
+            } finally {
+              bulkBusyRef.current = null;
+              setBulkBusy(null);
+            }
+          };
+
+          const bulkPurge = async () => {
+            if (bulkBusyRef.current !== null || restoringRef.current !== null || purgingRef.current !== null || selectedCount === 0) return;
+            const chosen = selectedEntries;
+            bulkBusyRef.current = 'purge';
+            setBulkBusy('purge');
+            setBulkConfirm(false);
+            setRestoreError(null);
+            try {
+              const result = await ctx.connection.rpc.call('/session-trash', 'purge-many', {
+                entries: chosen.map((entry) => entry.entryId === undefined
+                  ? { sessionId: entry.sessionId }
+                  : { sessionId: entry.sessionId, entryId: entry.entryId }),
+              });
+              if (result.ok !== true) {
+                setRestoreError(result.error?.message ?? t('bin.bulkPurgeFailed'));
+                return;
+              }
+              const results = Array.isArray(result.value?.results) ? result.value.results : [];
+              const succeeded = results.filter((item) => item?.ok === true);
+              const failed = results.filter((item) => item?.ok !== true);
+              const succeededKeys = new Set(succeeded.map((item) => item.entryId ?? item.sessionId));
+              if (succeeded.length > 0) {
+                setEntries((current) => (current ?? []).filter((entry) => !succeededKeys.has(entry.entryId ?? entry.sessionId)));
+                setSelectedKeys(failed.map((item) => item.entryId ?? item.sessionId));
+                bumpBin();
+              }
+              const warnings = succeeded.flatMap((item) => Array.isArray(item.warnings) ? item.warnings : []);
+              if (failed.length > 0) {
+                const detail = failed.map((item) => item?.error?.message).filter((value) => typeof value === 'string' && value !== '').slice(0, 3).join(' ');
+                setRestoreError(`${t('bin.bulkPartial', { ok: succeeded.length, failed: failed.length })}${detail === '' ? '' : ' ' + detail}`);
+              } else if (succeeded.length > 0) {
+                if (warnings.length > 0) setRestoreError(warnings.join(' '));
+                ctx.contextMenus.notify(t('bin.bulkPurgeDone', { count: succeeded.length }), true);
+                dialogRef.current?.focus();
+              } else {
+                setRestoreError(t('bin.bulkPurgeFailed'));
+              }
+            } catch (failure) {
+              console.warn('[session-trash] bulk purge failed:', failure);
+              setRestoreError(t('bin.bulkPurgeFailed'));
+            } finally {
+              bulkBusyRef.current = null;
+              setBulkBusy(null);
+            }
+          };
+
           return h('div', { className: 'dsh-session-trash-root' },
             h('div', {
               className: 'dsh-session-trash-mask',
@@ -636,6 +846,23 @@ window.__ModuleLoader__.load({
                 onClick: close,
               }, h(CloseGlyph))),
             h('p', { id: 'dsh-session-trash-bin-desc', className: 'dsh-session-trash-description' }, t('bin.description')),
+            list.length > 0 && !loading && loadError === null && h('div', { className: 'dsh-session-trash-bin-toolbar' },
+              h('label', { className: 'dsh-session-trash-bin-selectall' + (rowBlocked ? ' disabled' : '') },
+                h('input', {
+                  ref: selectAllRef,
+                  type: 'checkbox',
+                  className: 'dsh-session-trash-checkbox',
+                  checked: allSelected,
+                  disabled: rowBlocked,
+                  'aria-label': t('bin.selectAllAria'),
+                  onChange: (event) => {
+                    setRestoreError(null);
+                    setBulkConfirm(false);
+                    setSelectedKeys(event.target.checked ? list.map((entry) => entry.entryId ?? entry.sessionId) : []);
+                  },
+                }),
+                h('span', null, t('bin.selectAll'))),
+              h('span', { className: 'dsh-session-trash-bin-selected', role: 'status' }, t('bin.selectedCount', { count: selectedCount }))),
             h('div', { className: 'dsh-session-trash-bin-body' },
               loading
                 ? h('p', { className: 'dsh-session-trash-bin-state', role: 'status' }, t('bin.loading'))
@@ -690,7 +917,7 @@ window.__ModuleLoader__.load({
                               key: 'restore',
                               type: 'button',
                               className: 'dsh-session-trash-button dsh-session-trash-outline dsh-session-trash-button-small dsh-session-trash-bin-restore',
-                              disabled: busyAction || pendingPurge !== null,
+                              disabled: rowBlocked,
                               'aria-label': isRestoring ? t('bin.restoringAria', { title }) : t('bin.restoreAria', { title }),
                               onClick: () => { void restoreEntry(entry); },
                             }, isRestoring ? t('bin.restoring') : t('bin.restore')),
@@ -698,26 +925,75 @@ window.__ModuleLoader__.load({
                               key: 'purge',
                               type: 'button',
                               className: 'dsh-session-trash-button dsh-session-trash-outline dsh-session-trash-button-small dsh-session-trash-danger',
-                              disabled: busyAction || pendingPurge !== null,
+                              disabled: rowBlocked,
                               'aria-label': t('bin.purgeAria', { title }),
                               onClick: () => { setRestoreError(null); setPendingPurge(entryKey); },
                             }, t('bin.purge')),
                           ];
                         return h('li', { key: entryKey, className: 'dsh-session-trash-bin-row' },
+                          h('input', {
+                            type: 'checkbox',
+                            className: 'dsh-session-trash-checkbox',
+                            checked: selectedSet.has(entryKey),
+                            disabled: rowBlocked,
+                            'aria-label': t('bin.selectAria', { title }),
+                            onChange: (event) => {
+                              setRestoreError(null);
+                              setBulkConfirm(false);
+                              setSelectedKeys((current) => event.target.checked
+                                ? [...new Set([...current, entryKey])]
+                                : current.filter((key) => key !== entryKey));
+                            },
+                          }),
                           h('div', { className: 'dsh-session-trash-bin-main' },
                             h('div', { className: 'dsh-session-trash-bin-title', title: entry.sessionId }, title),
                             h('div', { className: 'dsh-session-trash-bin-meta' }, deletedWhen === '' ? t('bin.deletedUnknown') : t('bin.deletedAt', { when: deletedWhen })),
                             isPendingPurge && h('div', { className: 'dsh-session-trash-bin-warning', role: 'alert' }, t('bin.purgeWarning'))),
                           h('div', { className: 'dsh-session-trash-bin-actions' }, actions));
                       }))),
+            selectedCount > 0 && !loading && loadError === null && !bulkConfirm && h('div', { className: 'dsh-session-trash-bin-bulk' },
+              h('button', {
+                type: 'button',
+                className: 'dsh-session-trash-button dsh-session-trash-outline',
+                disabled: rowBlocked,
+                onClick: () => { setPendingPurge(null); setRestoreError(null); void bulkRestore(); },
+              }, t('bin.bulkRestore', { count: selectedCount })),
+              h('button', {
+                ref: bulkPurgeButtonRef,
+                type: 'button',
+                className: 'dsh-session-trash-button dsh-session-trash-outline dsh-session-trash-danger',
+                disabled: rowBlocked,
+                onClick: () => { setPendingPurge(null); setRestoreError(null); setBulkConfirm(true); },
+              }, t('bin.bulkPurge', { count: selectedCount }))),
+            selectedCount > 0 && !loading && loadError === null && bulkConfirm && h('div', { className: 'dsh-session-trash-bin-bulkconfirm' },
+              h('p', { className: 'dsh-session-trash-bin-bulkwarning', role: 'alert' }, t('bin.bulkPurgeConfirm', { count: selectedCount })),
+              h('button', {
+                type: 'button',
+                className: 'dsh-session-trash-button dsh-session-trash-outline',
+                disabled: bulkBusy !== null,
+                onClick: () => {
+                  setBulkConfirm(false);
+                  setRestoreError(null);
+                  setTimeout(() => bulkPurgeButtonRef.current?.focus(), 0);
+                },
+              }, t('bin.cancel')),
+              h('button', {
+                ref: bulkConfirmRef,
+                type: 'button',
+                className: 'dsh-session-trash-button dsh-session-trash-outline dsh-session-trash-danger',
+                disabled: bulkBusy !== null,
+                onClick: () => { void bulkPurge(); },
+              }, t('bin.bulkPurgeConfirmAction', { count: selectedCount }))),
             restoringId !== null && h('p', { className: 'dsh-session-trash-working', role: 'status' }, t('bin.restoringStatus', { title: restoringTitle })),
             purgingId !== null && h('p', { className: 'dsh-session-trash-working', role: 'status' }, t('bin.purgingStatus', { title: purgingTitle })),
+            bulkBusy === 'restore' && h('p', { className: 'dsh-session-trash-working', role: 'status' }, t('bin.bulkRestoreWorking')),
+            bulkBusy === 'purge' && h('p', { className: 'dsh-session-trash-working', role: 'status' }, t('bin.bulkPurgeWorking')),
             restoreError !== null && h('p', { ref: errorRef, tabIndex: -1, className: 'dsh-session-trash-error dsh-session-trash-error-inline', role: 'alert' }, restoreError),
             h('div', { className: 'dsh-session-trash-footer' },
               h('button', {
                 type: 'button',
                 className: 'dsh-session-trash-button dsh-session-trash-outline',
-                disabled: loading || busyAction || pendingPurge !== null,
+                disabled: loading || busyAction || pendingPurge !== null || bulkConfirm,
                 onClick: () => { void load(); },
               }, t('bin.refresh')),
               h('button', {
@@ -726,6 +1002,282 @@ window.__ModuleLoader__.load({
                 disabled: busyAction,
                 onClick: close,
               }, t('bin.close')))));
+        }
+
+        /** Modal picker for moving several sessions of one workspace to the trash. */
+        function BatchDeleteDialog({ request }) {
+          const [loading, setLoading] = React.useState(true);
+          const [sessions, setSessions] = React.useState(null);
+          const [loadError, setLoadError] = React.useState(null);
+          const [selectedIds, setSelectedIds] = React.useState([]);
+          const [busy, setBusy] = React.useState(false);
+          const [error, setError] = React.useState(null);
+          const dialogRef = React.useRef(null);
+          const busyRef = React.useRef(false);
+          const errorRef = React.useRef(null);
+          const selectAllRef = React.useRef(null);
+
+          const close = () => {
+            if (busyRef.current) return;
+            batchStore.set(null);
+          };
+
+          const load = async () => {
+            setLoading(true);
+            setLoadError(null);
+            setSelectedIds([]);
+            try {
+              const result = await ctx.connection.rpc.call('/session-trash', 'workspace-candidates', { workspaceId: request.workspaceId });
+              if (result.ok !== true) {
+                setLoadError(result.error?.message ?? t('batch.loadFailed'));
+                setSessions([]);
+                return;
+              }
+              setSessions(Array.isArray(result.value?.sessions) ? result.value.sessions : []);
+            } catch (failure) {
+              console.warn('[session-trash] workspace candidates failed:', failure);
+              setLoadError(t('batch.loadFailed'));
+              setSessions([]);
+            } finally {
+              setLoading(false);
+            }
+          };
+
+          React.useEffect(() => { void load(); }, []);
+
+          React.useEffect(() => {
+            const previous = request.returnFocus instanceof HTMLElement && request.returnFocus.isConnected
+              ? request.returnFocus
+              : document.activeElement;
+            dialogRef.current?.focus();
+            const onKeyDown = (event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                if (!busyRef.current) batchStore.set(null);
+                return;
+              }
+              if (event.key !== 'Tab') return;
+              const root = dialogRef.current;
+              if (root === null) return;
+              const focusable = [...root.querySelectorAll('button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])')];
+              if (focusable.length === 0) { event.preventDefault(); root.focus(); return; }
+              const first = focusable[0];
+              const last = focusable[focusable.length - 1];
+              const active = document.activeElement;
+              if (event.shiftKey && (active === first || !root.contains(active))) {
+                event.preventDefault();
+                last.focus();
+              } else if (!event.shiftKey && (active === last || !root.contains(active))) {
+                event.preventDefault();
+                first.focus();
+              }
+            };
+            document.addEventListener('keydown', onKeyDown, true);
+            return () => {
+              document.removeEventListener('keydown', onKeyDown, true);
+              if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+            };
+          }, []);
+
+          React.useEffect(() => {
+            if (error !== null && !busy) errorRef.current?.focus();
+          }, [error, busy]);
+
+          const list = sessions ?? [];
+          const eligible = list.filter((session) => session.eligible === true);
+          const selectedSet = new Set(selectedIds);
+          const selectedSessions = list.filter((session) => selectedSet.has(session.sessionId));
+          const selectedCount = selectedSessions.length;
+          const allSelected = eligible.length > 0 && eligible.every((session) => selectedSet.has(session.sessionId));
+
+          React.useEffect(() => {
+            if (selectAllRef.current !== null) selectAllRef.current.indeterminate = selectedCount > 0 && !allSelected;
+          }, [selectedCount, allSelected]);
+
+          const toggle = (sessionId, checked) => {
+            if (busyRef.current) return;
+            setError(null);
+            setSelectedIds((current) => checked ? [...new Set([...current, sessionId])] : current.filter((value) => value !== sessionId));
+          };
+
+          const toggleAll = (checked) => {
+            if (busyRef.current) return;
+            setError(null);
+            setSelectedIds(checked ? eligible.map((session) => session.sessionId) : []);
+          };
+
+          const removeSelected = () => {
+            if (busyRef.current || selectedCount === 0) return;
+            const ids = selectedSessions.map((session) => session.sessionId);
+            busyRef.current = true;
+            setBusy(true);
+            setError(null);
+            void (async () => {
+              try {
+                const result = await ctx.connection.rpc.call('/session-trash', 'delete-many', { sessionIds: ids });
+                if (result.ok !== true) {
+                  setError(result.error?.message ?? t('batch.failed'));
+                  return;
+                }
+                const results = Array.isArray(result.value?.results) ? result.value.results : [];
+                const successes = results.filter((entry) => entry?.ok === true);
+                const failures = results.filter((entry) => entry?.ok !== true);
+                if (successes.length > 0) {
+                  const gone = new Set(successes.map((entry) => entry.sessionId));
+                  setSessions((current) => (current ?? []).filter((session) => !gone.has(session.sessionId)));
+                  setSelectedIds([]);
+                  bumpBin();
+                }
+                if (failures.length === 0 && successes.length === ids.length) {
+                  batchStore.set(null);
+                  ctx.contextMenus.notify(t('batch.toast', { count: successes.length }), true, {
+                    label: t('toast.undo'),
+                    run: async () => {
+                      const entries = successes.map((entry) => entry.entryId === undefined
+                        ? { sessionId: entry.sessionId }
+                        : { sessionId: entry.sessionId, entryId: entry.entryId });
+                      const undone = await ctx.connection.rpc.call('/session-trash', 'restore-many', { entries });
+                      if (undone.ok !== true) throw new Error(undone.error?.message ?? t('toast.undoFailed'));
+                      const undoneResults = Array.isArray(undone.value?.results) ? undone.value.results : [];
+                      const bad = undoneResults.filter((entry) => entry?.ok !== true);
+                      if (bad.length > 0) {
+                        bumpBin();
+                        throw new Error(bad[0]?.error?.message ?? t('toast.undoFailed'));
+                      }
+                      bumpBin();
+                      ctx.contextMenus.notify(t('batch.undoDone', { count: successes.length }), true);
+                    },
+                    failureLabel: t('toast.undoFailed'),
+                  });
+                  return;
+                }
+                if (failures.length > 0) {
+                  const detail = failures.map((entry) => entry?.error?.message)
+                    .filter((value) => typeof value === 'string' && value !== '')
+                    .slice(0, 3)
+                    .join(' ');
+                  setError(`${t('batch.partial', { ok: successes.length, failed: failures.length })}${detail === '' ? '' : ' ' + detail}`);
+                } else {
+                  setError(t('batch.failed'));
+                }
+              } catch (failure) {
+                console.warn('[session-trash] batch delete failed:', failure);
+                setError(t('batch.failed'));
+              } finally {
+                busyRef.current = false;
+                setBusy(false);
+              }
+            })();
+          };
+
+          const workspaceName = request.workspaceTitle !== '' ? request.workspaceTitle : request.workspaceId;
+          let body;
+          if (loading) {
+            body = h('div', { className: 'dsh-session-trash-batch-body' },
+              h('p', { className: 'dsh-session-trash-bin-state', role: 'status' }, t('batch.loading')));
+          } else if (loadError !== null) {
+            body = h('div', { className: 'dsh-session-trash-batch-body' },
+              h('p', { className: 'dsh-session-trash-error dsh-session-trash-error-inline', role: 'alert' }, loadError),
+              h('div', { className: 'dsh-session-trash-bin-retry' },
+                h('button', {
+                  type: 'button',
+                  className: 'dsh-session-trash-button dsh-session-trash-outline dsh-session-trash-button-small',
+                  onClick: () => { void load(); },
+                }, t('batch.retry'))));
+          } else if (list.length === 0) {
+            body = h('div', { className: 'dsh-session-trash-batch-body' },
+              h('p', { className: 'dsh-session-trash-bin-state' }, t('batch.empty')));
+          } else {
+            body = h(React.Fragment, null,
+              h('div', { className: 'dsh-session-trash-batch-toolbar' },
+                h('label', { className: 'dsh-session-trash-bin-selectall' + (eligible.length === 0 || busy ? ' disabled' : '') },
+                  h('input', {
+                    ref: selectAllRef,
+                    type: 'checkbox',
+                    className: 'dsh-session-trash-checkbox',
+                    checked: allSelected,
+                    disabled: eligible.length === 0 || busy,
+                    'aria-label': t('batch.selectAll'),
+                    onChange: (event) => toggleAll(event.target.checked),
+                  }),
+                  h('span', null, t('batch.selectAll'))),
+                h('span', { className: 'dsh-session-trash-bin-selected', role: 'status' }, t('batch.selected', { count: selectedCount }))),
+              eligible.length === 0 && h('p', { className: 'dsh-session-trash-batch-note' }, t('batch.noneEligible')),
+              h('div', { className: 'dsh-session-trash-batch-body' },
+                h('ul', { className: 'dsh-session-trash-bin-list', 'aria-label': t('batch.title') },
+                  list.map((session) => {
+                    const title = typeof session.title === 'string' && session.title.trim() !== '' ? session.title : t('dialog.untitled');
+                    const checked = selectedSet.has(session.sessionId);
+                    return h('li', { key: session.sessionId, className: 'dsh-session-trash-bin-row dsh-session-trash-batch-row' },
+                      h('label', { className: 'dsh-session-trash-batch-label' + (session.eligible === true ? '' : ' disabled') },
+                        h('input', {
+                          type: 'checkbox',
+                          className: 'dsh-session-trash-checkbox',
+                          checked,
+                          disabled: busy || session.eligible !== true,
+                          'aria-label': t('batch.selectAria', { title }),
+                          onChange: (event) => toggle(session.sessionId, event.target.checked),
+                        }),
+                        h('span', { className: 'dsh-session-trash-bin-main' },
+                          h('span', { className: 'dsh-session-trash-bin-title' }, title),
+                          session.eligible === true
+                            ? (session.archived === true && h('span', { className: 'dsh-session-trash-bin-meta' }, t('batch.archived')))
+                            : h('span', { className: 'dsh-session-trash-bin-meta dsh-session-trash-bin-warning' }, t('batch.live')))));
+                  }))));
+          }
+
+          return h('div', { className: 'dsh-session-trash-root' },
+            h('div', {
+              className: 'dsh-session-trash-mask',
+              'aria-hidden': 'true',
+              onClick: (event) => { if (event.target === event.currentTarget) close(); },
+            }),
+            h('div', {
+              ref: dialogRef,
+              className: 'dsh-session-trash-dialog dsh-session-trash-dialog-batch',
+              role: 'dialog',
+              'aria-modal': 'true',
+              'aria-labelledby': 'dsh-session-trash-batch-title',
+              'aria-describedby': 'dsh-session-trash-batch-desc',
+              'aria-busy': loading || busy,
+              tabIndex: -1,
+            },
+            h('div', { className: 'dsh-session-trash-header' },
+              h('h2', { id: 'dsh-session-trash-batch-title', className: 'dsh-session-trash-title' }, t('batch.title')),
+              h('button', {
+                type: 'button',
+                className: 'dsh-session-trash-close',
+                'aria-label': t('dialog.close'),
+                disabled: busy,
+                onClick: close,
+              }, h(CloseGlyph))),
+            h('p', { id: 'dsh-session-trash-batch-desc', className: 'dsh-session-trash-description' }, t('batch.description', { workspace: workspaceName })),
+            h('p', { className: 'dsh-session-trash-body' }, t('batch.hint')),
+            body,
+            busy && h('p', { className: 'dsh-session-trash-working', role: 'status' }, t('batch.working', { count: selectedCount })),
+            error !== null && h('p', { ref: errorRef, tabIndex: -1, className: 'dsh-session-trash-error dsh-session-trash-error-inline', role: 'alert' }, error),
+            h('div', { className: 'dsh-session-trash-footer' },
+              h('button', {
+                type: 'button',
+                className: 'dsh-session-trash-button dsh-session-trash-outline',
+                disabled: busy,
+                onClick: close,
+              }, t('batch.cancel')),
+              h('button', {
+                type: 'button',
+                className: 'dsh-session-trash-button dsh-session-trash-outline dsh-session-trash-danger',
+                disabled: busy || selectedCount === 0,
+                onClick: removeSelected,
+              }, busy ? t('batch.working', { count: selectedCount }) : t('batch.confirm', { count: selectedCount })))));
+        }
+
+        function BatchDeleteOverlay() {
+          const request = React.useSyncExternalStore(batchStore.subscribe, batchStore.get, batchStore.get);
+          if (request === null) return null;
+          return h(React.Fragment, null,
+            h('style', null, css),
+            h(BatchDeleteDialog, { key: request.workspaceId, request }));
         }
 
         function TrashBinOverlay() {
@@ -759,6 +1311,31 @@ window.__ModuleLoader__.load({
           id: 'session-trash.bin',
           order: 101,
         }, TrashBinOverlay));
+
+        ctx.effect(() => ctx.contextMenus.register({
+          id: 'session-trash.batch-delete',
+          target: 'workspace',
+          order: 260,
+          resolve: ({ workspaceId, displayTitle }) => [{
+            id: 'batch-delete',
+            label: t('batch.menu'),
+            separatorBefore: true,
+            run: () => {
+              const opener = document.querySelector('[data-context-menu-trigger][aria-expanded="true"]');
+              batchStore.set({
+                workspaceId,
+                workspaceTitle: displayTitle ?? '',
+                returnFocus: opener instanceof HTMLElement ? opener : null,
+              });
+            },
+          }],
+        }), 'session-trash: workspace batch menu');
+
+        ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+          name: 'shell.overlay',
+          id: 'session-trash.batch',
+          order: 102,
+        }, BatchDeleteOverlay));
 
       },
     };
