@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1 — 2026-12-30
+
+适配 DeepSeek Harness 0.4.0-rc.2。
+
+- 恢复（含批量恢复、撤销）兼容 DSH 0.4 的 workspace v3 存储：优先按回收站 `workspaceOrder` 中记录的 `workspaceId` 找回原工作区；旧条目或工作区重建时回退到 `resolveByPath`、`environments.mainDirectory` 及环境目录资源匹配，不再读取已移除的 `Workspace.path`。
+- 会话目录移回后的工作区挂载、排序、归档/置顶及列表通知均改为可降级警告，避免出现「界面提示恢复失败、回收站条目已消失但会话未挂回工作区」的半恢复状态。
+- `engines.dsh` 更新为 `^0.3.0-rc.4 || ^0.4.0-rc.2`，同时支持并实测 0.3.0-rc.4 与 0.4.0-rc.2。
+- 新增 `test/trash-core-v3.test.mjs`，模拟无 `path` 的 workspace v3 环境，覆盖单条/批量恢复顺序、旧元数据回退及挂载失败降级警告。
+
 ## 0.2.0 — 2026-12-21
 
 批量选择与批量操作。

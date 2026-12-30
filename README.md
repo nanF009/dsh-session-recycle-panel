@@ -2,7 +2,7 @@
 
 给 DeepSeek Harness 的侧栏会话加上一个回收站：单个或批量删除，删错了可以撤销或恢复，想清掉时再二次确认后彻底删除。
 
-> 适用于 DeepSeek Harness 0.3.x（在 0.3.0-rc.4 上实测）。
+> 适用于 DeepSeek Harness 0.3.x 与 0.4.x（在 0.3.0-rc.4 与 0.4.0-rc.2 上实测）。
 
 ## 功能
 
@@ -21,7 +21,7 @@
 
 ## 截图
 
-以下为 v0.1.0 的单条流程截图；v0.2.0 在相同面板上增加了复选框和批量操作区。
+以下为 v0.1.0 的单条流程截图；v0.2.x 在相同面板上增加了复选框和批量操作区（界面布局未再变化）。
 
 ![回收站面板](screenshots/trash-panel.png)
 
@@ -35,7 +35,7 @@
 dsh plugin add dsh-session-recycle-panel
 ```
 
-要求 DSH `^0.3.0-rc.4`（已在 `engines.dsh` 声明，只在 0.3.0-rc.4 上实测）。
+要求 DSH `^0.3.0-rc.4 || ^0.4.0-rc.2`（已在 `engines.dsh` 声明，并在 0.3.0-rc.4 与 0.4.0-rc.2 上实测）。
 
 ## 使用
 
@@ -64,7 +64,9 @@ dsh plugin add dsh-session-recycle-panel
 
 - 本地运行，无网络请求，不发送遥测。RPC 仅接受本机所有者（owner）。
 - **删除**：把会话日志目录移到 `%DSH_HOME%\session-trash\<sessionId>\<时间戳>\session\`，写 `meta.json`（标题、删除时间、原路径、工作区顺序、归档 / 置顶状态），并更新工作区账本、归档 / 置顶标记。
-- **恢复**：按 `meta.json` 把目录移回原位置，并恢复工作区位置、归档 / 置顶状态。批量恢复会按锚点依赖顺序执行，避免相邻会话顺序颠倒。
+- **恢复**：按 `meta.json` 把目录移回原位置，并恢复工作区归属与位置、归档 / 置顶状态。批量恢复会按锚点依赖顺序执行，避免相邻会话顺序颠倒。
+  - 在 DSH 0.4 的 workspace v3 存储下，优先用删除时记录的 `workspaceId` 找回原工作区；旧条目或工作区重建时，回退到 `workspace.resolveByPath` / `environments.mainDirectory` 与目录资源匹配，不再依赖已移除的 `Workspace.path`。
+  - 会话文件移回之后的工作区重新挂载、顺序与标记恢复如果失败，会以警告返回，不会出现「提示恢复失败但回收站条目已消失」的半恢复状态。
 - **彻底删除**：删掉对应回收站条目目录；在安全时删掉该 sessionId 的投影缓存记录。批量彻底删除逐条检查同样的条件。
 - 回收站按条目 ID（`<sessionId>/<时间戳>`）多选；同一会话的多条历史条目互不影响。
 - 读取 / 写入的目录：DSH 的会话存储、`workspace.json`、`storages/session_projcache` 以及配置的回收站目录。
@@ -75,9 +77,10 @@ dsh plugin add dsh-session-recycle-panel
 ```powershell
 $env:ELECTRON_RUN_AS_NODE = '1'
 & $env:DSH_NODE_EXECUTABLE '.\test\trash-core.test.mjs'
+& $env:DSH_NODE_EXECUTABLE '.\test\trash-core-v3.test.mjs'
 ```
 
-Host 代码在 `index.js`，客户端界面在 `client.js`，Host 核心测试在 `test/trash-core.test.mjs`（含批量删除、活跃会话拒绝、恢复顺序、部分失败、批量彻底删除）。
+Host 代码在 `index.js`，客户端界面在 `client.js`。`test/trash-core.test.mjs` 覆盖批量删除、活跃会话拒绝、恢复顺序、部分失败、批量彻底删除等核心行为；`test/trash-core-v3.test.mjs` 覆盖 DSH 0.4 workspace v3（无 `Workspace.path`）下的删除、单条/批量恢复、旧条目回退及恢复警告不抛出。
 
 ## 许可
 

@@ -95,6 +95,57 @@ export function createTrashCore(ctx, options = {}) {
     }
   }
 
+  /** Main directory of a workspace on both the 0.3 (Workspace.path) and 0.4 (environments) surfaces. */
+  function workspaceDirectory(workspace) {
+    const environments = ctx.workspaceRegistry?.environments
+    if (workspace?.defaultEnvironmentId !== undefined && typeof environments?.mainDirectory === 'function') {
+      try {
+        const directory = environments.mainDirectory(workspace.defaultEnvironmentId)
+        if (typeof directory === 'string' && directory !== '') return directory
+      } catch {
+        // Fall through to the legacy field (or no directory) if the environment is unreadable.
+      }
+    }
+    return typeof workspace?.path === 'string' && workspace.path !== '' ? workspace.path : undefined
+  }
+
+  function comparablePath(value) {
+    if (typeof value !== 'string' || value === '') return undefined
+    try {
+      const resolved = path.resolve(value)
+      return process.platform === 'win32' ? resolved.toLowerCase() : resolved
+    } catch {
+      return undefined
+    }
+  }
+
+  /** Find the workspace whose default environment originally held the restored session's cwd. */
+  async function findWorkspaceForCwd(cwd) {
+    const wanted = comparablePath(cwd)
+    if (wanted === undefined) return undefined
+    const registry = ctx.workspaceRegistry
+    if (typeof registry.resolveByPath === 'function') {
+      try {
+        const resolved = await registry.resolveByPath(path.resolve(cwd))
+        if (resolved !== undefined) return resolved
+      } catch {
+        // A removed directory or an older registry without path resolution: use the in-memory registry below.
+      }
+    }
+    for (const workspace of registry.list()) {
+      const candidates = [workspaceDirectory(workspace)]
+      const environmentId = workspace?.defaultEnvironmentId
+      const environment = environmentId === undefined ? undefined : registry.environments?.get?.(environmentId)
+      if (Array.isArray(environment?.resources)) {
+        for (const resource of environment.resources) {
+          if (resource?.kind === 'dir' && typeof resource.path === 'string') candidates.push(resource.path)
+        }
+      }
+      if (candidates.some((candidate) => comparablePath(candidate) === wanted)) return workspace
+    }
+    return undefined
+  }
+
   /** Move one cold session directory into the trash. */
   async function trash(sessionId, { signal } = {}) {
     assertSessionId(sessionId)
@@ -296,43 +347,66 @@ export function createTrashCore(ctx, options = {}) {
       await rmdir(path.join(trashRoot, sessionId)).catch(() => {})
 
       const warnings = []
-      const workspaces = ctx.workspaceRegistry.list()
-      let attached = workspaces.some((workspace) => workspace.sessionIds.includes(sessionId))
-      if (!attached && typeof entry.meta.cwd === 'string') {
-        const wanted = path.resolve(entry.meta.cwd).toLowerCase()
-        const workspace = workspaces.find((candidate) => path.resolve(candidate.path).toLowerCase() === wanted)
-        if (workspace !== undefined) {
-          try {
-            await workspace.attachSession(sessionId)
-            attached = true
-          } catch (error) {
-            warnings.push(`重新加入工作区失败：${messageOf(error)}`)
+      const registry = ctx.workspaceRegistry
+      try {
+        const workspaces = registry.list()
+        let attached = workspaces.some((workspace) => workspace.sessionIds.includes(sessionId))
+        if (!attached) {
+          let workspace
+          // Prefer the recorded workspace id: on DSH 0.4 a workspace owns an environment rather than a single path.
+          for (const record of Array.isArray(entry.meta.workspaceOrder) ? entry.meta.workspaceOrder : []) {
+            if (typeof record?.workspaceId !== 'string') continue
+            const candidate = typeof registry.get === 'function'
+              ? registry.get(record.workspaceId)
+              : workspaces.find((entryWorkspace) => entryWorkspace.id === record.workspaceId)
+            if (candidate !== undefined) {
+              workspace = candidate
+              break
+            }
+          }
+          // Older trash metadata (or a re-created workspace) can only be matched by the session's cwd.
+          if (workspace === undefined && typeof entry.meta.cwd === 'string') {
+            workspace = await findWorkspaceForCwd(entry.meta.cwd)
+          }
+          if (workspace !== undefined) {
+            try {
+              await workspace.attachSession(sessionId)
+              attached = true
+            } catch (error) {
+              warnings.push(`重新加入工作区失败：${messageOf(error)}`)
+            }
           }
         }
+      } catch (error) {
+        warnings.push(`恢复工作区归属失败：${messageOf(error)}`)
       }
       if (entry.meta.wasArchived === true) {
         try {
-          await ctx.workspaceRegistry.archiveSession(sessionId)
+          await registry.archiveSession(sessionId)
         } catch (error) {
           warnings.push(`恢复归档标记失败：${messageOf(error)}`)
         }
       }
       if (entry.meta.wasPinned === true) {
         try {
-          await ctx.workspaceRegistry.pinSession(sessionId)
+          await registry.pinSession(sessionId)
         } catch (error) {
           warnings.push(`恢复置顶失败：${messageOf(error)}`)
         }
       }
       // attachSession prepends; move the session back before its old neighbour.
-      for (const record of Array.isArray(entry.meta.workspaceOrder) ? entry.meta.workspaceOrder : []) {
-        const workspace = ctx.workspaceRegistry.list().find((candidate) => candidate.id === record.workspaceId)
-        if (workspace === undefined || !workspace.sessionIds.includes(sessionId)) continue
-        try {
-          await workspace.insertSessionBefore(sessionId, record.beforeSessionId ?? undefined)
-        } catch (error) {
-          warnings.push('恢复工作区中的位置失败：' + messageOf(error))
+      try {
+        for (const record of Array.isArray(entry.meta.workspaceOrder) ? entry.meta.workspaceOrder : []) {
+          const workspace = registry.list().find((candidate) => candidate.id === record.workspaceId)
+          if (workspace === undefined || !workspace.sessionIds.includes(sessionId)) continue
+          try {
+            await workspace.insertSessionBefore(sessionId, record.beforeSessionId ?? undefined)
+          } catch (error) {
+            warnings.push('恢复工作区中的位置失败：' + messageOf(error))
+          }
         }
+      } catch (error) {
+        warnings.push('恢复工作区顺序失败：' + messageOf(error))
       }
       await notifyAdded(sessionId, warnings)
 
