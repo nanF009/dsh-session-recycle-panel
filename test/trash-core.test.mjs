@@ -190,7 +190,9 @@ try {
   state.agents.set(id2, {})
   const gated = await core.workspaceCandidates('w1')
   assert.equal(gated.sessions.find((session) => session.sessionId === id2).eligible, false)
-  assert.equal(gated.sessions.find((session) => session.sessionId === id2).reason, 'session-trash/session-live')
+  assert.equal(gated.sessions.find((session) => session.sessionId === id2).reason, 'loaded')
+  // Default (slash-command / non-UI) behavior stays conservative: an unknown live holder is not evicted.
+  assert.equal((await core.workspaceCandidates('w1', { releaseIdle: true })).sessions.find((session) => session.sessionId === id2).eligible, false)
 
   // 8. Batch trash returns per-item outcomes and keeps going after a live-session refusal.
   const firstBatch = await core.trashMany([id, id2, id3, id])

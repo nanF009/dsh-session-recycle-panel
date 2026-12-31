@@ -79,15 +79,18 @@ window.__ModuleLoader__.load({
       'batch.menu': '批量删除会话…',
       'batch.title': '批量删除会话',
       'batch.description': '工作区「{workspace}」里的会话。勾选后一起移入回收站。',
-      'batch.hint': '已打开或正在运行的会话不能选择。',
+      'batch.hint': '正在运行或当前界面打开的会话不能选择；其他空闲会话会先安全释放再移入回收站。',
       'batch.loading': '正在读取会话…',
       'batch.loadFailed': '读取会话列表失败，请重试。',
       'batch.retry': '重试',
       'batch.empty': '这个工作区没有会话。',
-      'batch.noneEligible': '这个工作区里没有可删除的会话：已打开或正在运行的会话不能移入回收站。',
+      'batch.noneEligible': '这个工作区里暂时没有可删除的会话。',
       'batch.selectAll': '全选可删除的会话',
       'batch.selectAria': '选择会话「{title}」',
       'batch.live': '已打开或正在运行，不能移入回收站',
+      'batch.reason.running': '正在运行中，请先停止运行',
+      'batch.reason.open': '当前正在界面中打开，请切换到其他会话后再试',
+      'batch.reason.loaded': '仍被 Host 占用，请重启 DSH 后再试',
       'batch.archived': '已归档',
       'batch.selected': '已选 {count} 个',
       'batch.confirm': '移入回收站（{count}）',
@@ -163,15 +166,18 @@ window.__ModuleLoader__.load({
       'batch.menu': 'Bulk delete sessions…',
       'batch.title': 'Bulk delete sessions',
       'batch.description': 'Sessions in workspace “{workspace}”. Select the ones to move to the trash together.',
-      'batch.hint': 'Sessions that are open or running cannot be selected.',
+      'batch.hint': 'Running or currently displayed sessions cannot be selected; other idle sessions are safely released before moving to the trash.',
       'batch.loading': 'Reading sessions…',
       'batch.loadFailed': 'Could not read the sessions. Please try again.',
       'batch.retry': 'Try again',
       'batch.empty': 'This workspace has no sessions.',
-      'batch.noneEligible': 'No sessions here can be deleted: open or running sessions cannot be moved to the trash.',
+      'batch.noneEligible': 'There are no deletable sessions in this workspace right now.',
       'batch.selectAll': 'Select all deletable sessions',
       'batch.selectAria': 'Select session “{title}”',
       'batch.live': 'Open or running — cannot move to the trash',
+      'batch.reason.running': 'Running — stop it before deleting',
+      'batch.reason.open': 'Currently open in the UI — switch to another session first',
+      'batch.reason.loaded': 'Still held by the Host — restart DSH and try again',
       'batch.archived': 'Archived',
       'batch.selected': '{count} selected',
       'batch.confirm': 'Move to trash ({count})',
@@ -288,6 +294,25 @@ window.__ModuleLoader__.load({
       if (typeof value !== 'string' || value === '') return '';
       const date = new Date(value);
       return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+    }
+
+    /** Session rows currently selected in the sidebar; the Host must never evict these. */
+    function activeSessionIds() {
+      try {
+        return [...document.querySelectorAll('[data-row-key^="session:"][aria-selected="true"]')]
+          .map((row) => row.getAttribute('data-row-key')?.slice('session:'.length))
+          .filter((id) => typeof id === 'string' && id !== '')
+          .slice(0, 64);
+      } catch {
+        return [];
+      }
+    }
+
+    function unavailableReason(session, t) {
+      if (session?.reason === 'running') return t('batch.reason.running');
+      if (session?.reason === 'open') return t('batch.reason.open');
+      if (session?.reason === 'loaded') return t('batch.reason.loaded');
+      return t('batch.live');
     }
 
     /** Minimal synchronous store shared by the menu item, overlays, and the trash panel. */
@@ -419,7 +444,11 @@ window.__ModuleLoader__.load({
             setError(null);
             void (async () => {
               try {
-                const result = await ctx.connection.rpc.call('/session-trash', 'delete', { sessionId: request.sessionId });
+                const result = await ctx.connection.rpc.call('/session-trash', 'delete', {
+                  sessionId: request.sessionId,
+                  activeSessionIds: activeSessionIds(),
+                  releaseIdle: true,
+                });
                 if (result.ok !== true) {
                   setError(result.error?.message ?? t('dialog.failed'));
                   return;
@@ -1027,7 +1056,11 @@ window.__ModuleLoader__.load({
             setLoadError(null);
             setSelectedIds([]);
             try {
-              const result = await ctx.connection.rpc.call('/session-trash', 'workspace-candidates', { workspaceId: request.workspaceId });
+              const result = await ctx.connection.rpc.call('/session-trash', 'workspace-candidates', {
+                workspaceId: request.workspaceId,
+                activeSessionIds: activeSessionIds(),
+                releaseIdle: true,
+              });
               if (result.ok !== true) {
                 setLoadError(result.error?.message ?? t('batch.loadFailed'));
                 setSessions([]);
@@ -1115,7 +1148,11 @@ window.__ModuleLoader__.load({
             setError(null);
             void (async () => {
               try {
-                const result = await ctx.connection.rpc.call('/session-trash', 'delete-many', { sessionIds: ids });
+                const result = await ctx.connection.rpc.call('/session-trash', 'delete-many', {
+                  sessionIds: ids,
+                  activeSessionIds: activeSessionIds(),
+                  releaseIdle: true,
+                });
                 if (result.ok !== true) {
                   setError(result.error?.message ?? t('batch.failed'));
                   return;
@@ -1223,7 +1260,7 @@ window.__ModuleLoader__.load({
                           h('span', { className: 'dsh-session-trash-bin-title' }, title),
                           session.eligible === true
                             ? (session.archived === true && h('span', { className: 'dsh-session-trash-bin-meta' }, t('batch.archived')))
-                            : h('span', { className: 'dsh-session-trash-bin-meta dsh-session-trash-bin-warning' }, t('batch.live')))));
+                            : h('span', { className: 'dsh-session-trash-bin-meta dsh-session-trash-bin-warning' }, unavailableReason(session, t)))));
                   }))));
           }
 

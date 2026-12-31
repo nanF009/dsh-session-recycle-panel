@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-recycle-panel",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "type": "module",
   "description": "A recycle-bin UI for DeepSeek Harness sessions: delete with confirmation and undo, restore from the sidebar Trash panel, permanently delete, and bulk-select sessions from the workspace menu or the Trash panel.",
   "license": "MIT",

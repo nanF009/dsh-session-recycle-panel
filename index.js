@@ -2,11 +2,11 @@
  * Session trash — Host half.
  *
  * Operations:
- *   - trash() / trashMany(): move COLD sessions' on-disk directories into a local trash.
+ *   - trash() / trashMany(): move eligible sessions' on-disk directories into a local trash.
  *   - listEntries(): read the trash.
  *   - restore() / restoreMany(): move trash entries back and reattach them, keeping workspace order.
  *   - purge() / purgeMany(): permanently remove entries and, when safe, their projection cache.
- *   - workspaceCandidates(): list one workspace's sessions with the same cold-session gate.
+ *   - workspaceCandidates(): list one workspace's sessions with the same safety gates.
  *
  * A human slash command exposes the single-session operations for testing:
  *   /session-trash <sessionId>
@@ -146,16 +146,124 @@ export function createTrashCore(ctx, options = {}) {
     return undefined
   }
 
+  /**
+   * DSH 0.4's SessionController discards the AgentHandle returned by
+   * ctx.agents.resume(), so a plugin has no public release(id) method for an
+   * idle resident Agent. AgentLoop still keeps its own teardown effect on the
+   * loop root fiber, labeled with the exact session id. Locate only that exact
+   * composite effect; Agent.scope.dispose() alone is NOT a substitute because
+   * it unwinds the scope without detaching the Agent/Session or closing data.
+   * If this runtime layout changes, return undefined and keep the session
+   * protected rather than guessing.
+   */
+  function agentLoopScopeDisposer(sessionId) {
+    const loop = typeof ctx.get === 'function' ? ctx.get('agentLoop') : ctx.agentLoop
+    const fiber = loop?.runtime?.ctx?.fiber ?? loop?.ctx?.fiber
+    const disposables = fiber?._disposables
+    if (fiber?.uid === null || disposables === null || disposables === undefined
+      || typeof disposables[Symbol.iterator] !== 'function') return undefined
+    const label = `agentLoop.scope(${sessionId})`
+    let match
+    for (const disposer of disposables) {
+      if (typeof disposer !== 'function') continue
+      const effect = Object.getOwnPropertySymbols(disposer)
+        .some((symbol) => disposer[symbol]?.label === label)
+      if (!effect) continue
+      if (match !== undefined) return undefined
+      match = disposer
+    }
+    return match
+  }
+
+  /** Whether this is a verified idle Agent whose exact teardown effect can be invoked. */
+  function canReleaseIdleAgent(sessionId, agent) {
+    return agent !== undefined
+      && agent.status === 'idle'
+      && typeof agent.whenIdle === 'function'
+      && ctx.agents.get(sessionId) === agent
+      && ctx.sessions.get(sessionId) !== undefined
+      && agentLoopScopeDisposer(sessionId) !== undefined
+  }
+
+  /**
+   * Release a live but idle Web Agent that DSH keeps resident after a session
+   * was visited, then confirm it left both registries before any disk move.
+   * Running agents, currently displayed sessions and unknown holders stay protected.
+   */
+  async function releaseIdleResident(sessionId, agent) {
+    if (!canReleaseIdleAgent(sessionId, agent)) {
+      throw new TrashError(
+        '这个会话仍被 Host 占用，暂时不能安全移入回收站；请重启 DSH 后再试。',
+        'session-trash/session-loaded',
+      )
+    }
+    try {
+      await agent.whenIdle()
+    } catch (error) {
+      throw new TrashError(`等待会话空闲失败：${messageOf(error)}`, 'session-trash/release-failed')
+    }
+    if (agent.status === 'running') {
+      throw new TrashError('这个会话正在运行中，请先停止正在运行的工作后再试。', 'session-trash/session-running')
+    }
+    if (ctx.agents.get(sessionId) !== agent || ctx.sessions.get(sessionId) === undefined) {
+      throw new TrashError('这个会话的状态刚刚发生了变化，请重试。', 'session-trash/session-changed')
+    }
+    const release = agentLoopScopeDisposer(sessionId)
+    if (release === undefined) {
+      throw new TrashError(
+        '这个会话仍被 Host 占用，暂时不能安全移入回收站；请重启 DSH 后再试。',
+        'session-trash/session-loaded',
+      )
+    }
+    try {
+      await release()
+    } catch (error) {
+      throw new TrashError(
+        `释放空闲会话占用失败：${messageOf(error)}。请重试，或重启 DSH 后再试。`,
+        'session-trash/release-failed',
+      )
+    }
+    for (let attempt = 0; attempt < 80; attempt++) {
+      if (ctx.agents.get(sessionId) === undefined && ctx.sessions.get(sessionId) === undefined) return
+      await new Promise((resolve) => setTimeout(resolve, 25))
+    }
+    throw new TrashError('这个会话还没有完全释放，请稍后重试。', 'session-trash/release-failed')
+  }
+
+  /** Refuse running, currently displayed, or non-releasable resident sessions before touching disk. */
+  async function assertRemovable(sessionId, { releaseIdle = false, protectedSessionIds = [] } = {}) {
+    if (protectedSessionIds.includes(sessionId)) {
+      throw new TrashError(
+        '这个会话当前正在界面中打开，请切换到其他会话后再试。',
+        'session-trash/session-open',
+      )
+    }
+    const agent = ctx.agents.get(sessionId)
+    const liveSession = ctx.sessions.get(sessionId)
+    if (agent?.status === 'running') {
+      throw new TrashError('这个会话正在运行中，请先停止正在运行的工作后再试。', 'session-trash/session-running')
+    }
+    if (agent === undefined && liveSession === undefined) return
+    if (!releaseIdle) {
+      throw new TrashError(
+        '这个会话已打开或正在运行，暂时不能移入回收站。请先停止正在运行的工作；如果它只是打开过，重启 DSH 后再试。',
+        'session-trash/session-live',
+      )
+    }
+    if (!canReleaseIdleAgent(sessionId, agent)) {
+      throw new TrashError(
+        '这个会话仍被 Host 占用，暂时不能安全移入回收站；请重启 DSH 后再试。',
+        'session-trash/session-loaded',
+      )
+    }
+    await releaseIdleResident(sessionId, agent)
+  }
+
   /** Move one cold session directory into the trash. */
-  async function trash(sessionId, { signal } = {}) {
+  async function trash(sessionId, { signal, releaseIdle = false, protectedSessionIds = [] } = {}) {
     assertSessionId(sessionId)
     return await withLock(sessionId, async () => {
-      if (ctx.agents.get(sessionId) !== undefined || ctx.sessions.get(sessionId) !== undefined) {
-        throw new TrashError(
-          '这个会话已打开或正在运行，暂时不能移入回收站。请先停止正在运行的工作；如果它只是打开过，重启 DSH 后再试。',
-          'session-trash/session-live',
-        )
-      }
+      await assertRemovable(sessionId, { releaseIdle, protectedSessionIds })
 
       const snapshot = await ctx.sessionPersistence.stat(sessionId, { signal })
       if (snapshot === undefined) throw new TrashError(`找不到会话 ${sessionId}。`, 'session-trash/not-found')
@@ -461,24 +569,32 @@ export function createTrashCore(ctx, options = {}) {
     })
   }
 
-  /** Sessions in one workspace, with the same cold-session gate that trash() applies. */
-  async function workspaceCandidates(workspaceId) {
+  /** Sessions in one workspace, with the same safety gates that trash() applies. */
+  async function workspaceCandidates(workspaceId, { releaseIdle = false, protectedSessionIds = [] } = {}) {
     if (typeof workspaceId !== 'string' || workspaceId === '') {
       throw new TrashError('请求里缺少 workspaceId。', 'session-trash/bad-request')
     }
     const workspace = ctx.workspaceRegistry.list().find((candidate) => candidate.id === workspaceId)
     if (workspace === undefined) throw new TrashError('找不到这个工作区。', 'session-trash/workspace-not-found')
     const archived = new Set(ctx.workspaceRegistry.archivedSessionIds ?? [])
+    const protectedSet = new Set(protectedSessionIds)
     const sessions = []
     for (const sessionId of workspace.sessionIds) {
       const title = await readTitle(sessionId)
-      const live = ctx.agents.get(sessionId) !== undefined || ctx.sessions.get(sessionId) !== undefined
+      const agent = ctx.agents.get(sessionId)
+      const liveSession = ctx.sessions.get(sessionId)
+      const resident = agent !== undefined || liveSession !== undefined
+      let reason
+      if (agent?.status === 'running') reason = 'running'
+      else if (protectedSet.has(sessionId)) reason = 'open'
+      else if (resident && (!releaseIdle || liveSession === undefined || !canReleaseIdleAgent(sessionId, agent))) reason = 'loaded'
       sessions.push({
         sessionId,
         title: typeof title === 'string' && title.trim() !== '' ? title : null,
         archived: archived.has(sessionId),
-        eligible: !live,
-        ...(live ? { reason: 'session-trash/session-live' } : {}),
+        eligible: reason === undefined,
+        resident,
+        ...(reason === undefined ? {} : { reason }),
       })
     }
     return { workspaceId, title: typeof workspace.title === 'string' ? workspace.title : '', sessions }
@@ -492,7 +608,7 @@ export function createTrashCore(ctx, options = {}) {
   }
 
   /** Move several cold sessions, returning one result per session. */
-  async function trashMany(sessionIds, { signal } = {}) {
+  async function trashMany(sessionIds, { signal, releaseIdle = false, protectedSessionIds = [] } = {}) {
     const results = []
     const seen = new Set()
     for (const sessionId of Array.isArray(sessionIds) ? sessionIds : []) {
@@ -500,7 +616,7 @@ export function createTrashCore(ctx, options = {}) {
       seen.add(sessionId)
       try {
         assertSessionId(sessionId)
-        const result = await trash(sessionId, { signal })
+        const result = await trash(sessionId, { signal, releaseIdle, protectedSessionIds })
         results.push({
           sessionId,
           ok: true,
@@ -644,6 +760,15 @@ export function apply(ctx, config = {}) {
       return fail('session-trash/forbidden', '只有本机所有者可以操作回收站。')
     }
     try {
+      const request = payload !== null && typeof payload === 'object' ? payload : {}
+      const activeSessionIds = request.activeSessionIds
+      if (activeSessionIds !== undefined
+        && (!Array.isArray(activeSessionIds) || activeSessionIds.length > 64
+          || activeSessionIds.some((sessionId) => typeof sessionId !== 'string'))) {
+        return fail('session-trash/bad-request', 'activeSessionIds 必须是字符串数组。')
+      }
+      const releaseIdle = request.releaseIdle === true
+      const protectedSessionIds = activeSessionIds ?? []
       if (endpoint === 'list') {
         const entries = await core.listEntries()
         return {
@@ -663,7 +788,7 @@ export function apply(ctx, config = {}) {
         if (typeof workspaceId !== 'string' || workspaceId === '') {
           return fail('session-trash/bad-request', '请求里缺少 workspaceId。')
         }
-        return { ok: true, value: await core.workspaceCandidates(workspaceId) }
+        return { ok: true, value: await core.workspaceCandidates(workspaceId, { releaseIdle, protectedSessionIds }) }
       }
       if (endpoint === 'delete-many') {
         const sessionIds = payload !== null && typeof payload === 'object' ? payload.sessionIds : undefined
@@ -671,7 +796,10 @@ export function apply(ctx, config = {}) {
           || sessionIds.some((sessionId) => typeof sessionId !== 'string')) {
           return fail('session-trash/bad-request', 'sessionIds 必须是 1 到 200 个字符串组成的数组。')
         }
-        return { ok: true, value: { results: await core.trashMany(sessionIds, { signal }) } }
+        return {
+          ok: true,
+          value: { results: await core.trashMany(sessionIds, { signal, releaseIdle, protectedSessionIds }) },
+        }
       }
       if (endpoint === 'restore-many' || endpoint === 'purge-many') {
         const entries = payload !== null && typeof payload === 'object' ? payload.entries : undefined
@@ -695,7 +823,7 @@ export function apply(ctx, config = {}) {
         return fail('session-trash/bad-request', 'entryId 必须是字符串。')
       }
       if (endpoint === 'delete') {
-        const result = await core.trash(sessionId, { signal })
+        const result = await core.trash(sessionId, { signal, releaseIdle, protectedSessionIds })
         return { ok: true, value: { sessionId, entryDir: result.entryDir, warnings: result.warnings } }
       }
       if (endpoint === 'purge') {

@@ -8,7 +8,7 @@
 
 - **从会话菜单删除**：侧栏会话「…」→「删除会话…」→ 确认 → 移入回收站；成功提示里可以点「撤销」。
 - **从工作区菜单批量删除**：工作区「…」（或右键工作区）→「批量删除会话…」，打开带复选框的多选弹窗。
-  - 只列出该工作区的会话；未打开、未运行的冷会话可勾选，活跃会话置灰并说明原因。
+  - 只列出该工作区的会话；正在运行或当前界面打开的会话置灰并说明原因，其他会话（包括 DSH 0.4 中访问过但已空闲的驻留会话）可勾选，删除前会先安全释放。
   - 「全选可删除的会话」只选可删除项；底部显示「已选 N 个」和「移入回收站（N）」。
   - 成功后提示「已把 N 个会话移入回收站。」并可点「撤销」批量恢复；部分失败时保留弹窗并显示成功/失败数量与原因。
 - **回收站面板**：侧栏底部「回收站」入口（带数量角标），列出已删除会话的标题和删除时间。
@@ -40,7 +40,7 @@ dsh plugin add dsh-session-recycle-panel
 ## 使用
 
 1. **单个删除**：侧栏会话的「…」菜单里点「删除会话…」，确认后移入回收站。成功提示可以「撤销」。
-2. **批量删除**：工作区「…」菜单里点「批量删除会话…」，在弹窗里勾选冷会话（或点「全选可删除的会话」），再点「移入回收站（N）」。成功提示可「撤销」；撤销按原工作区相对顺序批量恢复。
+2. **批量删除**：工作区「…」菜单里点「批量删除会话…」，在弹窗里勾选可删除会话（或点「全选可删除的会话」），再点「移入回收站（N）」。成功提示可「撤销」；撤销按原工作区相对顺序批量恢复。
 3. **回收站**：侧栏底部「回收站」打开面板，可单条恢复/彻底删除，也可勾选多个条目后点「恢复所选（N）」或「彻底删除所选（N）」并确认。
 4. **命令**（单条操作）：
 
@@ -54,7 +54,8 @@ dsh plugin add dsh-session-recycle-panel
 
 ### 限制
 
-- 只处理**冷会话**（未打开、未运行）；仍被 Host 加载的会话在批量弹窗里会被置灰，单条删除会被拒绝并给出提示。等会话不再活跃（例如重启 DSH）后再删。
+- **正在运行**或**当前界面正在打开**的会话始终受保护。其他未运行的会话在界面删除时会先安全释放；DSH 0.4 之前访问过而驻留内存的空闲 Agent 不会再被误报为正在运行。
+- 非界面入口（如 `/session-trash` 命令）以及无法识别释放入口的 Host 版本仍只处理冷会话；遇到「仍被 Host 占用」提示时可先重启 DSH 再试。
 - 批量操作不是原子的：如果预检后状态变化导致部分条目失败，会返回成功/失败明细并保留失败项；不会回滚已成功的条目。
 - 删除会话时不会连带删除它的子代理会话、fork / side / rewind 派生会话。
 - 不会删除工作区里的文件或附件。
@@ -68,6 +69,7 @@ dsh plugin add dsh-session-recycle-panel
   - 在 DSH 0.4 的 workspace v3 存储下，优先用删除时记录的 `workspaceId` 找回原工作区；旧条目或工作区重建时，回退到 `workspace.resolveByPath` / `environments.mainDirectory` 与目录资源匹配，不再依赖已移除的 `Workspace.path`。
   - 会话文件移回之后的工作区重新挂载、顺序与标记恢复如果失败，会以警告返回，不会出现「提示恢复失败但回收站条目已消失」的半恢复状态。
 - **彻底删除**：删掉对应回收站条目目录；在安全时删掉该 sessionId 的投影缓存记录。批量彻底删除逐条检查同样的条件。
+- **空闲驻留释放（DSH 0.4.0-rc.2）**：界面单条/批量删除会携带当前选中的 session id 并请求释放空闲驻留 Agent；Host 仅在 Agent 为 `idle`、`whenIdle()` 正常、注册项仍是同一个 Agent，且能按 `agentLoop.scope(<sessionId>)` 唯一定位 AgentLoop 的完整 teardown effect 时执行。释放后必须确认 Agent 与 Session 都已离开注册表，才会开始移动目录；否则保持原样并返回可读错误。
 - 回收站按条目 ID（`<sessionId>/<时间戳>`）多选；同一会话的多条历史条目互不影响。
 - 读取 / 写入的目录：DSH 的会话存储、`workspace.json`、`storages/session_projcache` 以及配置的回收站目录。
 - 可选配置：`trashDir`（默认 `%DSH_HOME%\session-trash`）可覆盖回收站目录。
@@ -78,9 +80,10 @@ dsh plugin add dsh-session-recycle-panel
 $env:ELECTRON_RUN_AS_NODE = '1'
 & $env:DSH_NODE_EXECUTABLE '.\test\trash-core.test.mjs'
 & $env:DSH_NODE_EXECUTABLE '.\test\trash-core-v3.test.mjs'
+& $env:DSH_NODE_EXECUTABLE '.\test\idle-release.test.mjs'
 ```
 
-Host 代码在 `index.js`，客户端界面在 `client.js`。`test/trash-core.test.mjs` 覆盖批量删除、活跃会话拒绝、恢复顺序、部分失败、批量彻底删除等核心行为；`test/trash-core-v3.test.mjs` 覆盖 DSH 0.4 workspace v3（无 `Workspace.path`）下的删除、单条/批量恢复、旧条目回退及恢复警告不抛出。
+Host 代码在 `index.js`，客户端界面在 `client.js`。`test/trash-core.test.mjs` 覆盖批量删除、活跃会话拒绝、恢复顺序、部分失败、批量彻底删除等核心行为；`test/trash-core-v3.test.mjs` 覆盖 DSH 0.4 workspace v3（无 `Workspace.path`）下的删除、单条/批量恢复、旧条目回退及恢复警告不抛出；`test/idle-release.test.mjs` 覆盖 DSH 0.4 空闲驻留释放、当前界面保护、运行中拒绝与失败保护。
 
 ## 许可
 
