@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.3 — 2026-01-02
+
+修复发布包在 DSH Web 端（以及任何从 GitHub Release tarball / 市场安装的 profile）加载失败的问题。
+
+- 发布包的 `client.js` 仍把客户端模块注册成 `@local/session-trash`，而 `package.json` 与 `cordis.patch.yml` 已改用发布包名 `dsh-session-recycle-panel`。DSH 的 Web 启动图以包名作为模块身份，因此找不到该 factory，启动审计报 `dsh-session-recycle-panel: import failed ... loaded without registering "dsh-session-recycle-panel"`，侧栏回收站入口与菜单均不出现；批量脚本回退单资源加载时还会触发 `duplicate factory registration for "@local/session-trash"`。
+- 将 `client.js` 的 `__ModuleLoader__.load({ id })` 改为 `dsh-session-recycle-panel`，与发布包名、`dsh.client` 声明和 `cordis.patch.yml` 保持一致。本机 `@local/session-trash` 链接副本是另一个包身份，继续保留 `@local/session-trash` 注册名，不随之改名。
+- 新增 `test/client-module-id.test.mjs`，校验 `client.js` 注册 id、`cordis.patch.yml` 行名与 `package.json` 的包名一致，防止再次在改名/发布时漏改。
+- README 安装说明改为当前实际分发方式（GitHub Release tarball；尚未发布 npm，直接按包名安装会 404）。
+
 ## 0.2.2 — 2026-12-31
 
 修复 DSH 0.4 下“只是访问过、实际空闲”的会话被误判为正在运行或已打开的问题。

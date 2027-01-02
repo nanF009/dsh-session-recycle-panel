@@ -8,7 +8,7 @@
  * and use host theme tokens only.
  */
 window.__ModuleLoader__.load({
-  id: '@local/session-trash',
+  id: 'dsh-session-recycle-panel',
   factory(require) {
     const React = require('react');
     const h = React.createElement;

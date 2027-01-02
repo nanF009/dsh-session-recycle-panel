@@ -29,11 +29,19 @@
 
 ## 安装
 
-在 DSH 的「插件」页用「添加插件」安装 `dsh-session-recycle-panel`，或者在终端执行：
+当前通过 GitHub Release 的 tarball 分发（尚未发布到 npm，直接按包名 `dsh-session-recycle-panel` 安装会报 404）。在 DSH 的「插件」页点「添加插件」，粘贴对应版本的 Release tarball 地址，例如 v0.2.3：
 
 ```powershell
-dsh plugin add dsh-session-recycle-panel
+https://github.com/nanF009/dsh-session-recycle-panel/releases/download/v0.2.3/dsh-session-recycle-panel-0.2.3.tgz
 ```
+
+也可以下载 Release 附件后，在「添加插件」里填本地 tarball 的绝对路径，或在终端执行：
+
+```powershell
+dsh plugin --profile web add https://github.com/nanF009/dsh-session-recycle-panel/releases/download/v0.2.3/dsh-session-recycle-panel-0.2.3.tgz
+```
+
+以上两种入口对 DSH Desktop 同样适用（`dsh plugin --profile desktop add <tarball>` 需要先完全退出 Desktop）。`github:` 源安装需要本机有 Git，且本仓库未配置 `prepare` 构建脚本，推荐使用上面的 tarball。
 
 要求 DSH `^0.3.0-rc.4 || ^0.4.0-rc.2`（已在 `engines.dsh` 声明，并在 0.3.0-rc.4 与 0.4.0-rc.2 上实测）。
 
@@ -81,9 +89,12 @@ $env:ELECTRON_RUN_AS_NODE = '1'
 & $env:DSH_NODE_EXECUTABLE '.\test\trash-core.test.mjs'
 & $env:DSH_NODE_EXECUTABLE '.\test\trash-core-v3.test.mjs'
 & $env:DSH_NODE_EXECUTABLE '.\test\idle-release.test.mjs'
+& $env:DSH_NODE_EXECUTABLE '.\test\client-module-id.test.mjs'
 ```
 
-Host 代码在 `index.js`，客户端界面在 `client.js`。`test/trash-core.test.mjs` 覆盖批量删除、活跃会话拒绝、恢复顺序、部分失败、批量彻底删除等核心行为；`test/trash-core-v3.test.mjs` 覆盖 DSH 0.4 workspace v3（无 `Workspace.path`）下的删除、单条/批量恢复、旧条目回退及恢复警告不抛出；`test/idle-release.test.mjs` 覆盖 DSH 0.4 空闲驻留释放、当前界面保护、运行中拒绝与失败保护。
+Host 代码在 `index.js`，客户端界面在 `client.js`。`test/trash-core.test.mjs` 覆盖批量删除、活跃会话拒绝、恢复顺序、部分失败、批量彻底删除等核心行为；`test/trash-core-v3.test.mjs` 覆盖 DSH 0.4 workspace v3（无 `Workspace.path`）下的删除、单条/批量恢复、旧条目回退及恢复警告不抛出；`test/idle-release.test.mjs` 覆盖 DSH 0.4 空闲驻留释放、当前界面保护、运行中拒绝与失败保护；`test/client-module-id.test.mjs` 校验浏览器半侧注册身份。
+
+客户端模块身份：`client.js` 的 `window.__ModuleLoader__.load({ id })` 必须等于 `package.json` 的 `name`（DSH 的 Web 启动图以包名作为模块身份），`cordis.patch.yml` 的 `name` 也必须指向同一个包名。改名或发布打包时三处要一起改，否则 Web 启动审计会报 `loaded without registering "<package>"`，插件无法激活。本机以 `@local/session-trash` 链接安装的副本保持自己的包名与注册 id，不要直接套用发布包的 `dsh-session-recycle-panel` 注册 id。
 
 ## 许可
 
